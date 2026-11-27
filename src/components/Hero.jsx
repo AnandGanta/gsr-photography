@@ -8,12 +8,11 @@ function Hero() {
       id="home"
       data-nav-theme="dark"
     >
-
       <div className="hero-background">
         <img
-          src="/images/photographer.jpg"
+          src={`${import.meta.env.BASE_URL}images/photographer.jpg`}
           alt="Ganta Shalem Raju - Photographer"
-          onError={(event) => {
+          onError={event => {
             event.currentTarget.style.display = 'none'
           }}
         />
@@ -22,14 +21,14 @@ function Hero() {
       <div className="hero-overlay"></div>
 
       <div className="hero-content">
-
         <p className="eyebrow hero-animate delay-1">
           <Camera size={16} />
           PHOTOGRAPHER & VISUAL STORYTELLER
         </p>
 
         <h1 className="hero-animate delay-2">
-          Ganta<br />
+          Ganta
+          <br />
           <em>Shalem Raju.</em>
         </h1>
 
@@ -38,10 +37,9 @@ function Hero() {
         </h2>
 
         <p className="hero-description hero-animate delay-4">
-          I capture genuine emotions, meaningful celebrations,
-          and beautiful stories through my lens. Every photograph
-          is an opportunity to preserve a moment that deserves
-          to last forever.
+          I capture genuine emotions, meaningful celebrations, and beautiful
+          stories through my lens. Every photograph is an opportunity to
+          preserve a moment that deserves to last forever.
         </p>
 
         <div className="hero-specialties hero-animate delay-4">
@@ -64,14 +62,12 @@ function Hero() {
         <p className="hero-name hero-animate delay-5">
           GSR PHOTOGRAPHY — INDIA
         </p>
-
       </div>
 
       <div className="hero-bottom-caption">
         <span>BEHIND THE LENS</span>
         <span>GANTA SHALEM RAJU</span>
       </div>
-
     </section>
   )
 }

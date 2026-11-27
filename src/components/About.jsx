@@ -5,17 +5,20 @@ const specialties = [
   {
     icon: Heart,
     title: 'Wedding Photography',
-    description: 'Capturing genuine emotions, beautiful traditions and unforgettable celebrations.',
+    description:
+      'Capturing genuine emotions, beautiful traditions and unforgettable celebrations.',
   },
   {
     icon: Camera,
     title: 'Event Photography',
-    description: 'Preserving the energy, people and moments that make every event special.',
+    description:
+      'Preserving the energy, people and moments that make every event special.',
   },
   {
     icon: Eye,
     title: 'Portrait Photography',
-    description: 'Creating natural portraits that reflect personality and individuality.',
+    description:
+      'Creating natural portraits that reflect personality and individuality.',
   },
 ]
 
@@ -27,9 +30,11 @@ function About() {
       data-nav-theme="light"
     >
       <div className="about-container">
-
         <div className="about-heading">
-          <p className="section-eyebrow">02 / THE PERSON BEHIND THE LENS</p>
+          <p className="section-eyebrow">
+            02 / THE PERSON BEHIND THE LENS
+          </p>
+
           <h2>
             More than a photograph.
             <br />
@@ -38,10 +43,9 @@ function About() {
         </div>
 
         <div className="about-main">
-
           <div className="about-image-wrapper">
             <img
-              src="/images/photographer.jpg"
+              src={`${import.meta.env.BASE_URL}images/photographer.jpg`}
               alt="Ganta Shalem Raju, photographer"
               onError={event => {
                 event.currentTarget.style.display = 'none'
@@ -55,7 +59,9 @@ function About() {
           </div>
 
           <div className="about-content">
-            <p className="about-small-heading">HELLO, I'M SHALEM RAJU</p>
+            <p className="about-small-heading">
+              HELLO, I'M SHALEM RAJU
+            </p>
 
             <h3>
               I believe every moment has a story worth preserving.
@@ -114,12 +120,12 @@ function About() {
 
         <div className="about-quote">
           <span>THE GSR PHILOSOPHY</span>
+
           <h3>
             "Where fleeting moments
             <em> stay still.</em>"
           </h3>
         </div>
-
       </div>
     </section>
   )

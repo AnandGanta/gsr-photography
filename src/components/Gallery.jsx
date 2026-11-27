@@ -16,7 +16,7 @@ const photos = [
     category: 'Weddings',
     description: 'Love, traditions and timeless emotions',
     tags: ['bride', 'groom', 'ceremony', 'wedding'],
-    image: '/images/wedding-1.jpg',
+    image: `${import.meta.env.BASE_URL}images/wedding-1.jpg`,
     size: 'large',
   },
   {
@@ -25,7 +25,7 @@ const photos = [
     category: 'Events',
     description: 'The moments that bring us together',
     tags: ['birthday', 'party', 'celebration', 'event'],
-    image: '/images/event-1.jpg',
+    image: `${import.meta.env.BASE_URL}images/event-1.jpg`,
     size: 'small',
   },
   {
@@ -34,7 +34,7 @@ const photos = [
     category: 'Portraits',
     description: 'Personalities captured naturally',
     tags: ['portrait', 'individual', 'outdoor', 'people'],
-    image: '/images/portrait-1.jpg',
+    image: `${import.meta.env.BASE_URL}images/portrait-1.jpg`,
     size: 'small',
   },
   {
@@ -43,7 +43,7 @@ const photos = [
     category: 'Weddings',
     description: 'Every detail has a story',
     tags: ['wedding', 'bride', 'groom', 'traditional'],
-    image: '/images/wedding-2.jpg',
+    image: `${import.meta.env.BASE_URL}images/wedding-2.jpg`,
     size: 'large',
   },
 ]
@@ -63,7 +63,9 @@ function Gallery({ searchQuery = '', onSearchChange }) {
       photo.category,
       photo.description,
       ...photo.tags,
-    ].join(' ').toLowerCase()
+    ]
+      .join(' ')
+      .toLowerCase()
 
     const matchesSearch = searchableText.includes(
       searchQuery.trim().toLowerCase()
@@ -125,8 +127,14 @@ function Gallery({ searchQuery = '', onSearchChange }) {
       >
         <div className="gallery-header">
           <div>
-            <p className="section-eyebrow">01 / A CURATED COLLECTION</p>
-            <h2>Selected <em>Photography.</em></h2>
+            <p className="section-eyebrow">
+              01 / A CURATED COLLECTION
+            </p>
+
+            <h2>
+              Selected <em>Photography.</em>
+            </h2>
+
             <p className="gallery-intro">
               Every photograph holds a story. Explore moments captured
               through my lens.
@@ -212,17 +220,23 @@ function Gallery({ searchQuery = '', onSearchChange }) {
                     <h3>{photo.title}</h3>
                     <p>{photo.description}</p>
                   </div>
-                  <span>{String(photo.id).padStart(2, '0')}</span>
+
+                  <span>
+                    {String(photo.id).padStart(2, '0')}
+                  </span>
                 </div>
               </article>
             ))
           ) : (
             <div className="gallery-empty">
               <Search size={30} />
+
               <h3>No photographs found</h3>
+
               <p>
                 Try another keyword or select a different category.
               </p>
+
               <button type="button" onClick={clearFilters}>
                 CLEAR ALL FILTERS
               </button>
@@ -232,8 +246,10 @@ function Gallery({ searchQuery = '', onSearchChange }) {
 
         <div className="gallery-footer">
           <p>MORE STORIES. MORE MEMORIES. MORE MOMENTS.</p>
+
           <a href="#contact">
-            BOOK A PHOTOSHOOT <ArrowUpRight size={16} />
+            BOOK A PHOTOSHOOT
+            <ArrowUpRight size={16} />
           </a>
         </div>
       </section>
