@@ -27,6 +27,16 @@ function AdminLogin() {
   useEffect(() => {
     let active = true
 
+    // Capture the previous Drive token before clearing the old session.
+    const previousDriveToken = sessionStorage.getItem(
+      'gsrGoogleDriveAccessToken'
+    )
+
+    // Clear any existing GSR admin session.
+    sessionStorage.removeItem('gsrAdminAuthenticated')
+    sessionStorage.removeItem('gsrGoogleIdToken')
+    sessionStorage.removeItem('gsrGoogleDriveAccessToken')
+
     const initializeGoogleServices = () => {
       if (
         !active ||
@@ -35,6 +45,19 @@ function AdminLogin() {
         !googleButtonRef.current
       ) {
         return
+      }
+
+      // Disable automatic selection of the previous Google account.
+      window.google.accounts.id.disableAutoSelect()
+
+      // Revoke the previous Drive token when possible.
+      if (previousDriveToken) {
+        window.google.accounts.oauth2.revoke(
+          previousDriveToken,
+          () => {
+            console.log('Previous Google Drive access token revoked.')
+          }
+        )
       }
 
       // Step 1: Authenticate the administrator.
@@ -169,7 +192,7 @@ function AdminLogin() {
     }
   }, [navigate])
 
-  // Request Google Drive permission after administrator sign-in.
+  // Request fresh Google Drive authorization.
   const handleConnectGoogleDrive = () => {
     if (!driveTokenClientRef.current) {
       setMessage(
@@ -181,15 +204,19 @@ function AdminLogin() {
     setMessage('')
     setIsConnectingDrive(true)
 
+    // Always ask the user to select a Google account.
     driveTokenClientRef.current.requestAccessToken({
-      prompt: '',
+      prompt: 'select_account',
     })
   }
 
+  // Clear the current GSR session.
   const handleLogoutCleanup = () => {
     sessionStorage.removeItem('gsrAdminAuthenticated')
     sessionStorage.removeItem('gsrGoogleIdToken')
     sessionStorage.removeItem('gsrGoogleDriveAccessToken')
+
+    window.google?.accounts?.id?.disableAutoSelect()
 
     setIsGoogleAuthenticated(false)
     setIsConnectingDrive(false)

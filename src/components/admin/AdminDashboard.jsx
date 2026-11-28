@@ -23,8 +23,101 @@ import {
 
 const categories = ['Wedding', 'Events', 'Portraits', 'Nature', 'Other']
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+// Public Google Drive gallery configuration.
+const DRIVE_API_KEY = import.meta.env.VITE_GOOGLE_DRIVE_API_KEY
+const ROOT_FOLDER_ID = '18YWVAzG-A0cWMk4WDhGJ3XbJrne034X2'
+const DRIVE_API = 'https://www.googleapis.com/drive/v3/files'
+
+// Retrieve all files from a Google Drive folder.
+async function listDriveFiles(query) {
+  if (!DRIVE_API_KEY) {
+    throw new Error('Google Drive API key is missing. Check your .env.local file.')
+  }
+
+  const files = []
+  let pageToken = ''
+
+  do {
+    const params = new URLSearchParams({
+      key: DRIVE_API_KEY,
+      q: query,
+      pageSize: '1000',
+      orderBy: 'createdTime desc',
+      fields: 'nextPageToken,files(id,name,mimeType,createdTime)',
+    })
+
+    if (pageToken) {
+      params.set('pageToken', pageToken)
+    }
+
+    const response = await fetch(`${DRIVE_API}?${params}`)
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(
+        data.error?.message || 'Unable to retrieve Google Drive files.'
+      )
+    }
+
+    files.push(...(data.files || []))
+    pageToken = data.nextPageToken || ''
+  } while (pageToken)
+
+  return files
+}
+
+// Upload one photograph directly to Google Drive using resumable upload.
+async function uploadFileToDrive(file, folderId, accessToken) {
+  const startResponse = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,createdTime',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'X-Upload-Content-Type': file.type,
+        'X-Upload-Content-Length': String(file.size),
+      },
+      body: JSON.stringify({
+        name: file.name,
+        mimeType: file.type,
+        parents: [folderId],
+      }),
+    }
+  )
+
+  if (!startResponse.ok) {
+    const error = await startResponse.json().catch(() => ({}))
+    throw new Error(
+      error.error?.message || `Could not start upload: ${file.name}`
+    )
+  }
+
+  const uploadUrl = startResponse.headers.get('Location')
+
+  if (!uploadUrl) {
+    throw new Error('Google Drive did not return an upload URL.')
+  }
+
+  const uploadResponse = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type,
+    },
+    body: file,
+  })
+
+  const uploadedPhoto = await uploadResponse.json().catch(() => ({}))
+
+  if (!uploadResponse.ok) {
+    throw new Error(
+      uploadedPhoto.error?.message ||
+      `Failed to upload ${file.name}.`
+    )
+  }
+
+  return uploadedPhoto
+}
 
 function AdminDashboard() {
   const navigate = useNavigate()
@@ -39,47 +132,34 @@ function AdminDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [photos, setPhotos] = useState([])
   const [selectedCategory, setSelectedCategory] = useState('Wedding')
+  const [galleryCategory, setGalleryCategory] = useState('All')
+
   const [uploadMessage, setUploadMessage] = useState('')
   const [selectedPhoto, setSelectedPhoto] = useState(null)
+
   const [previewImageUrl, setPreviewImageUrl] = useState('')
   const [previewImageLoading, setPreviewImageLoading] = useState(false)
   const [previewImageError, setPreviewImageError] = useState('')
+
   const [galleryLoading, setGalleryLoading] = useState(false)
   const [galleryError, setGalleryError] = useState('')
   const [isUploading, setIsUploading] = useState(false)
   const [deletingPhotoId, setDeletingPhotoId] = useState(null)
 
-  // Authentication headers.
-  const getAuthHeaders = () => {
-    const idToken = sessionStorage.getItem('gsrGoogleIdToken')
-    const driveAccessToken = sessionStorage.getItem(
-      'gsrGoogleDriveAccessToken'
-    )
-
-    if (!idToken || !driveAccessToken) {
-      sessionStorage.removeItem('gsrAdminAuthenticated')
-      sessionStorage.removeItem('gsrGoogleIdToken')
-      sessionStorage.removeItem('gsrGoogleDriveAccessToken')
-
-      navigate('/admin', { replace: true })
-
-      throw new Error(
-        'Your Google session is missing or expired. Please sign in again.'
-      )
-    }
-
-    return {
-      Authorization: `Bearer ${idToken}`,
-      'X-Google-Drive-Token': driveAccessToken,
-    }
-  }
-
-  // High-resolution thumbnail URL for gallery cards.
+  // Google Drive thumbnail URL.
   const getPhotoUrl = (photo) => {
     return `https://drive.google.com/thumbnail?id=${photo.id}&sz=w1600`
   }
 
-  // Photos belonging to the selected preview category.
+  // Filter admin gallery photographs by category.
+  const filteredGalleryPhotos =
+    galleryCategory === 'All'
+      ? photos
+      : photos.filter(
+          (photo) => photo.category === galleryCategory
+        )
+
+  // Photos in the selected preview category.
   const previewCategoryPhotos = selectedPhoto
     ? photos.filter(
         (photo) => photo.category === selectedPhoto.category
@@ -103,12 +183,12 @@ function AdminDashboard() {
     setSelectedPhoto(previewCategoryPhotos[nextIndex])
   }
 
-  // Remember the current dashboard tab after refresh.
+  // Remember the selected dashboard tab.
   useEffect(() => {
     sessionStorage.setItem('gsrAdminActiveTab', activeTab)
   }, [activeTab])
 
-  // Fetch original image bytes directly from Google Drive.
+  // Load original image bytes directly from Google Drive.
   useEffect(() => {
     if (!selectedPhoto) {
       setPreviewImageUrl('')
@@ -213,7 +293,7 @@ function AdminDashboard() {
     }
   }, [selectedPhoto, photos])
 
-  // Load all category galleries from Google Drive.
+  // Load all category galleries directly from Google Drive.
   useEffect(() => {
     if (activeTab !== 'Gallery') return
 
@@ -224,35 +304,48 @@ function AdminDashboard() {
       setGalleryError('')
 
       try {
-        const headers = getAuthHeaders()
+        const folders = await listDriveFiles(
+          `'${ROOT_FOLDER_ID}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'`
+        )
+
+        const folderMap = new Map(
+          folders.map((folder) => [folder.name, folder.id])
+        )
 
         const responses = await Promise.all(
           categories.map(async (category) => {
-            const response = await fetch(
-              `${API_BASE_URL}/api/photos?category=${encodeURIComponent(category)}`,
-              { headers }
-            )
+            const folderId = folderMap.get(category)
 
-            const data = await response.json()
-
-            if (!response.ok) {
-              throw new Error(
-                data.message ||
-                  `Unable to load ${category} photos.`
-              )
+            if (!folderId) {
+              console.warn(`Google Drive folder not found: ${category}`)
+              return []
             }
 
-            return (data.photos || []).map((photo) => ({
-              ...photo,
-              url: getPhotoUrl(photo),
-            }))
+            const files = await listDriveFiles(
+              `'${folderId}' in parents and trashed = false`
+            )
+
+            return files
+              .filter((file) => file.mimeType?.startsWith('image/'))
+              .map((file) => ({
+                ...file,
+                category,
+                url: getPhotoUrl(file),
+              }))
           })
         )
 
         if (!cancelled) {
-          setPhotos(responses.flat())
+          const allPhotos = responses.flat()
+          setPhotos(allPhotos)
+
+          console.log(
+            `Loaded ${allPhotos.length} photographs directly from Google Drive.`
+          )
         }
       } catch (error) {
+        console.error('Google Drive gallery loading failed:', error)
+
         if (!cancelled) {
           setGalleryError(
             error.message || 'Unable to load photographs.'
@@ -282,7 +375,7 @@ function AdminDashboard() {
     navigate('/admin', { replace: true })
   }
 
-  // Upload photographs to Google Drive.
+  // Upload photographs directly to Google Drive.
   const handleFileUpload = async (event) => {
     const input = event.target
     const files = Array.from(input.files || [])
@@ -317,59 +410,75 @@ function AdminDashboard() {
       return
     }
 
-    setIsUploading(true)
-
-    setUploadMessage(
-      `Uploading ${imageFiles.length} photo(s) to Google Drive...`
+    const accessToken = sessionStorage.getItem(
+      'gsrGoogleDriveAccessToken'
     )
 
+    if (!accessToken) {
+      setUploadMessage(
+        'Your Google session has expired. Please sign in again.'
+      )
+      input.value = ''
+      navigate('/admin', { replace: true })
+      return
+    }
+
+    setIsUploading(true)
+
     try {
-      const formData = new FormData()
+      setUploadMessage('Finding Google Drive category folder...')
 
-      formData.append('category', selectedCategory)
-
-      imageFiles.forEach((file) => {
-        formData.append('photos', file)
-      })
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/photos/upload`,
-        {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: formData,
-        }
+      const folders = await listDriveFiles(
+        `'${ROOT_FOLDER_ID}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'`
       )
 
-      const data = await response.json()
+      const categoryFolder = folders.find(
+        (folder) => folder.name === selectedCategory
+      )
 
-      if (!response.ok) {
+      if (!categoryFolder) {
         throw new Error(
-          data.message || 'Photo upload failed.'
+          `The ${selectedCategory} folder was not found in Google Drive.`
         )
       }
 
-      const uploadedPhotos = (data.photos || []).map(
-        (photo) => ({
-          ...photo,
-          url: getPhotoUrl(photo),
-        })
-      )
+      let uploadedCount = 0
 
-      setPhotos((previous) => [
-        ...uploadedPhotos,
-        ...previous.filter(
-          (photo) =>
-            !uploadedPhotos.some(
-              (uploaded) => uploaded.id === photo.id
-            )
-        ),
-      ])
+      for (let index = 0; index < imageFiles.length; index++) {
+        const file = imageFiles[index]
+
+        setUploadMessage(
+          `Uploading ${index + 1} of ${imageFiles.length}: ${file.name}`
+        )
+
+        const uploadedPhoto = await uploadFileToDrive(
+          file,
+          categoryFolder.id,
+          accessToken
+        )
+
+        const photo = {
+          ...uploadedPhoto,
+          category: selectedCategory,
+          url: getPhotoUrl(uploadedPhoto),
+        }
+
+        uploadedCount += 1
+
+        setPhotos((previous) => [
+          photo,
+          ...previous.filter(
+            (item) => item.id !== photo.id
+          ),
+        ])
+      }
 
       setUploadMessage(
-        data.message || 'Photos uploaded successfully.'
+        `Successfully uploaded ${uploadedCount} photograph(s) to ${selectedCategory}.`
       )
     } catch (error) {
+      console.error('Google Drive upload failed:', error)
+
       setUploadMessage(
         error.message || 'Unable to upload photographs.'
       )
@@ -379,7 +488,7 @@ function AdminDashboard() {
     }
   }
 
-  // Delete photographs from Google Drive.
+  // Delete photographs using the existing backend.
   const deletePhoto = async (id) => {
     const photo = photos.find((item) => item.id === id)
 
@@ -394,19 +503,30 @@ function AdminDashboard() {
     setDeletingPhotoId(id)
 
     try {
+      const driveAccessToken = sessionStorage.getItem(
+        'gsrGoogleDriveAccessToken'
+      )
+
+      if (!driveAccessToken) {
+        throw new Error(
+          'Your Google session has expired. Please sign in again.'
+        )
+      }
+
       const response = await fetch(
-        `${API_BASE_URL}/api/photos/${encodeURIComponent(id)}`,
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`,
         {
           method: 'DELETE',
-          headers: getAuthHeaders(),
+          headers: {
+            Authorization: `Bearer ${driveAccessToken}`,
+          },
         }
       )
 
-      const data = await response.json()
-
       if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
         throw new Error(
-          data.message || 'Unable to delete photograph.'
+          data.error?.message || 'Unable to delete photograph.'
         )
       }
 
@@ -418,10 +538,10 @@ function AdminDashboard() {
         setSelectedPhoto(null)
       }
 
-      setUploadMessage(
-        data.message || 'Photograph deleted successfully.'
-      )
+      setUploadMessage('Photograph deleted successfully.')
     } catch (error) {
+      console.error('Google Drive deletion failed:', error)
+
       setGalleryError(
         error.message || 'Unable to delete photograph.'
       )
@@ -430,7 +550,7 @@ function AdminDashboard() {
     }
   }
 
-  // Handle image loading failures in gallery thumbnails.
+  // Handle thumbnail loading failures.
   const handleImageError = (event, photo) => {
     const image = event.currentTarget
 
@@ -457,7 +577,7 @@ function AdminDashboard() {
     {
       title: 'Total Photos',
       value: photos.length,
-      description: 'Photos added in this session',
+      description: 'Photos loaded from Google Drive',
       icon: Images,
     },
     {
@@ -557,7 +677,6 @@ function AdminDashboard() {
 
         {/* Sidebar bottom */}
         <div className="mt-auto p-4 border-t border-white/10 space-y-2">
-
           <Link
             to="/"
             className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 hover:text-white hover:bg-white/5"
@@ -581,9 +700,7 @@ function AdminDashboard() {
 
         {/* Header */}
         <header className="h-20 border-b border-white/10 flex items-center justify-between px-5 sm:px-8">
-
           <div className="flex items-center gap-4">
-
             <button
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden text-gray-400 hover:text-white"
@@ -604,7 +721,6 @@ function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-
             <div className="hidden sm:block text-right">
               <p className="text-sm font-medium">Shalem Raju</p>
               <p className="text-xs text-gray-500">Administrator</p>
@@ -633,7 +749,6 @@ function AdminDashboard() {
               </div>
 
               <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5 mb-10">
-
                 {stats.map((stat) => {
                   const Icon = stat.icon
 
@@ -665,7 +780,6 @@ function AdminDashboard() {
               </div>
 
               <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 sm:p-8">
-
                 <div className="flex items-center gap-3 mb-5">
                   <TrendingUp className="text-amber-400" size={21} />
 
@@ -679,7 +793,6 @@ function AdminDashboard() {
                 </p>
 
                 <div className="flex flex-wrap gap-3">
-
                   <button
                     onClick={() => setActiveTab('Upload Photos')}
                     className="flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-semibold px-5 py-3 rounded-xl text-sm transition-colors"
@@ -704,14 +817,13 @@ function AdminDashboard() {
           {activeTab === 'Gallery' && (
             <>
               <div className="flex flex-wrap justify-between items-center gap-4 mb-7">
-
                 <div>
                   <h3 className="text-xl font-semibold">
                     Your Photographs
                   </h3>
 
                   <p className="text-gray-500 text-sm mt-1">
-                    {photos.length} photograph(s) in this session
+                    {photos.length} photograph(s) in Google Drive
                   </p>
                 </div>
 
@@ -722,6 +834,38 @@ function AdminDashboard() {
                   <Plus size={17} />
                   Add Photos
                 </button>
+              </div>
+
+              {/* Gallery category filters */}
+              <div className="flex flex-wrap gap-3 mb-7">
+                {['All', ...categories].map((category) => {
+                  const isActive = galleryCategory === category
+
+                  const count =
+                    category === 'All'
+                      ? photos.length
+                      : photos.filter(
+                          (photo) => photo.category === category
+                        ).length
+
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => setGalleryCategory(category)}
+                      className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
+                        isActive
+                          ? 'bg-amber-400 text-black border-amber-400'
+                          : 'bg-[#141414] text-gray-400 border-white/10 hover:border-amber-400/50 hover:text-white'
+                      }`}
+                    >
+                      {category}
+                      <span className="ml-2 text-xs opacity-70">
+                        {count}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
 
               {galleryError && (
@@ -739,7 +883,6 @@ function AdminDashboard() {
                 </div>
               ) : photos.length === 0 ? (
                 <div className="bg-[#141414] border border-white/10 rounded-2xl p-12 text-center">
-
                   <Images size={42} className="text-amber-400 mx-auto mb-4" />
 
                   <h3 className="text-xl font-semibold mb-2">
@@ -757,16 +900,25 @@ function AdminDashboard() {
                     Upload Your First Photo
                   </button>
                 </div>
+              ) : filteredGalleryPhotos.length === 0 ? (
+                <div className="bg-[#141414] border border-white/10 rounded-2xl p-12 text-center">
+                  <Images size={42} className="text-amber-400 mx-auto mb-4" />
+
+                  <h3 className="text-xl font-semibold mb-2">
+                    No photographs in this category
+                  </h3>
+
+                  <p className="text-gray-500 text-sm">
+                    Upload photographs or select another category.
+                  </p>
+                </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-
-                  {photos.map((photo) => (
+                  {filteredGalleryPhotos.map((photo) => (
                     <div
                       key={photo.id}
                       className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden group"
                     >
-
-                      {/* High-resolution gallery thumbnail */}
                       <button
                         type="button"
                         onClick={() => setSelectedPhoto(photo)}
@@ -793,13 +945,11 @@ function AdminDashboard() {
                       </button>
 
                       <div className="p-4">
-
                         <p className="text-sm font-medium truncate">
                           {photo.name}
                         </p>
 
                         <div className="flex justify-between items-center mt-3">
-
                           <span className="text-xs text-amber-400 bg-amber-400/10 px-3 py-1 rounded-full">
                             {photo.category}
                           </span>
@@ -836,7 +986,6 @@ function AdminDashboard() {
               </div>
 
               <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 sm:p-9">
-
                 <label className="block text-sm text-gray-300 mb-3">
                   Select Gallery Category
                 </label>
@@ -892,12 +1041,11 @@ function AdminDashboard() {
 
                 {uploadMessage && (
                   <p className="text-sm text-amber-400 mt-5" role="status">
-                    {isUploading ? 'Uploading...' : uploadMessage}
+                    {uploadMessage}
                   </p>
                 )}
 
                 <div className="flex flex-wrap justify-between items-center gap-4 mt-8">
-
                   <p className="text-xs text-gray-500">
                     Photos are stored in your GSR Photography Google Drive folders.
                   </p>
@@ -919,7 +1067,6 @@ function AdminDashboard() {
           {/* SETTINGS */}
           {activeTab === 'Settings' && (
             <div className="bg-[#141414] border border-white/10 rounded-2xl p-8 text-center">
-
               <Settings size={40} className="text-amber-400 mx-auto mb-4" />
 
               <h3 className="text-xl font-semibold mb-2">
@@ -931,7 +1078,6 @@ function AdminDashboard() {
               </p>
             </div>
           )}
-
         </div>
       </main>
 
@@ -942,8 +1088,6 @@ function AdminDashboard() {
           onClick={() => setSelectedPhoto(null)}
           role="presentation"
         >
-
-          {/* Close button */}
           <button
             type="button"
             onClick={() => setSelectedPhoto(null)}
@@ -954,7 +1098,6 @@ function AdminDashboard() {
             <X size={27} />
           </button>
 
-          {/* Image area: 80% of viewport */}
           <div
             className="w-[80vw] h-[80vh] flex items-center justify-center"
             onClick={(event) => event.stopPropagation()}
@@ -1038,7 +1181,6 @@ function AdminDashboard() {
           </div>
         </div>
       )}
-
     </div>
   )
 }

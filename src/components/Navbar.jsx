@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Menu, X, Search, ArrowUpRight } from 'lucide-react'
 
 const searchSuggestions = [
@@ -107,9 +108,17 @@ function Navbar({ searchQuery, onSearchChange }) {
           <a href="#work">WORK</a>
           <a href="#about">ABOUT</a>
           <a href="#contact">CONTACT</a>
+
           <a href="#contact" className="collab-link">
             COLLABORATE <ArrowUpRight size={13} />
           </a>
+
+          <Link
+            to="/admin"
+            className="admin-nav-link"
+          >
+            ADMIN LOGIN
+          </Link>
         </div>
 
         <div className={`nav-search-area ${searchOpen ? 'open' : ''}`}>
@@ -170,12 +179,9 @@ function Navbar({ searchQuery, onSearchChange }) {
 
           <div className="mobile-menu-divider" />
 
-          <a href="#professional-login" onClick={closeMenu}>
-            PROFESSIONAL LOGIN
-          </a>
-          <a href="#client-login" onClick={closeMenu}>
-            CLIENT LOGIN
-          </a>
+          <Link to="/admin" onClick={closeMenu}>
+            ADMIN LOGIN
+          </Link>
         </div>
       )}
     </header>
