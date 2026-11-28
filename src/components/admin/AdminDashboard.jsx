@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Camera,
@@ -147,27 +147,26 @@ function AdminDashboard() {
   const [deletingPhotoId, setDeletingPhotoId] = useState(null)
 
   // Google Drive thumbnail URL.
-  const getPhotoUrl = (photo) => {
-    return `https://drive.google.com/thumbnail?id=${photo.id}&sz=w1600`
-  }
+  const getPhotoUrl = (photo) =>
+    `https://drive.google.com/thumbnail?id=${photo.id}&sz=w1600`
 
   // Filter admin gallery photographs by category.
   const filteredGalleryPhotos =
     galleryCategory === 'All'
       ? photos
-      : photos.filter(
-          (photo) => photo.category === galleryCategory
-        )
+      : photos.filter((photo) => photo.category === galleryCategory)
 
   // Photos in the selected preview category.
-  const previewCategoryPhotos = selectedPhoto
-    ? photos.filter(
-        (photo) => photo.category === selectedPhoto.category
-      )
-    : []
+  const previewCategoryPhotos = useMemo(() => {
+    return selectedPhoto
+      ? photos.filter(
+          (photo) => photo.category === selectedPhoto.category
+        )
+      : []
+  }, [photos, selectedPhoto])
 
   // Navigate between photographs.
-  const navigatePreview = (direction) => {
+  const navigatePreview = useCallback((direction) => {
     if (previewCategoryPhotos.length < 2 || !selectedPhoto) return
 
     const currentIndex = previewCategoryPhotos.findIndex(
@@ -181,7 +180,7 @@ function AdminDashboard() {
       previewCategoryPhotos.length
 
     setSelectedPhoto(previewCategoryPhotos[nextIndex])
-  }
+  }, [previewCategoryPhotos, selectedPhoto])
 
   // Remember the selected dashboard tab.
   useEffect(() => {
@@ -190,12 +189,8 @@ function AdminDashboard() {
 
   // Load original image bytes directly from Google Drive.
   useEffect(() => {
-    if (!selectedPhoto) {
-      setPreviewImageUrl('')
-      setPreviewImageError('')
-      setPreviewImageLoading(false)
-      return
-    }
+    // No selected photo means there is no preview to load.
+    if (!selectedPhoto) return
 
     const controller = new AbortController()
     let objectUrl = ''
@@ -291,7 +286,7 @@ function AdminDashboard() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [selectedPhoto, photos])
+  }, [selectedPhoto, navigatePreview])
 
   // Load all category galleries directly from Google Drive.
   useEffect(() => {
@@ -488,7 +483,7 @@ function AdminDashboard() {
     }
   }
 
-  // Delete photographs using the existing backend.
+  // Delete photographs directly from Google Drive.
   const deletePhoto = async (id) => {
     const photo = photos.find((item) => item.id === id)
 

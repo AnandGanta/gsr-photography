@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
   Image as ImageIcon,
@@ -109,9 +108,8 @@ function Gallery({ searchQuery = '', onSearchChange }) {
                 title: file.name.replace(/\.[^/.]+$/, ''),
                 category: name,
                 description: `A moment captured in ${name}.`,
-
                 image: `https://drive.google.com/thumbnail?id=${file.id}&sz=w1600`,
-fullImage: `https://drive.google.com/thumbnail?id=${file.id}&sz=w2560`,
+                fullImage: `https://drive.google.com/thumbnail?id=${file.id}&sz=w2560`,
               }))
           })
         )
@@ -148,26 +146,28 @@ fullImage: `https://drive.google.com/thumbnail?id=${file.id}&sz=w2560`,
   }, [])
 
   // Search and category filtering
-  const filteredPhotos = photos.filter(photo => {
-    const matchesCategory =
-      activeCategory === 'All' ||
-      photo.category === activeCategory
+  const filteredPhotos = useMemo(() => {
+    return photos.filter(photo => {
+      const matchesCategory =
+        activeCategory === 'All' ||
+        photo.category === activeCategory
 
-    const searchableText = [
-      photo.title,
-      photo.name,
-      photo.category,
-      photo.description,
-    ]
-      .join(' ')
-      .toLowerCase()
+      const searchableText = [
+        photo.title,
+        photo.name,
+        photo.category,
+        photo.description,
+      ]
+        .join(' ')
+        .toLowerCase()
 
-    const matchesSearch = searchableText.includes(
-      searchQuery.trim().toLowerCase()
-    )
+      const matchesSearch = searchableText.includes(
+        searchQuery.trim().toLowerCase()
+      )
 
-    return matchesCategory && matchesSearch
-  })
+      return matchesCategory && matchesSearch
+    })
+  }, [photos, activeCategory, searchQuery])
 
   // Lightbox navigation
   const selectedIndex = filteredPhotos.findIndex(
@@ -177,19 +177,21 @@ fullImage: `https://drive.google.com/thumbnail?id=${file.id}&sz=w2560`,
   const selectedPhoto =
     selectedIndex >= 0 ? filteredPhotos[selectedIndex] : null
 
-  const closeLightbox = () => setSelectedPhotoId(null)
+  const closeLightbox = useCallback(() => {
+    setSelectedPhotoId(null)
+  }, [])
 
-  const showPrevious = () => {
+  const showPrevious = useCallback(() => {
     if (selectedIndex > 0) {
       setSelectedPhotoId(filteredPhotos[selectedIndex - 1].id)
     }
-  }
+  }, [selectedIndex, filteredPhotos])
 
-  const showNext = () => {
+  const showNext = useCallback(() => {
     if (selectedIndex < filteredPhotos.length - 1) {
       setSelectedPhotoId(filteredPhotos[selectedIndex + 1].id)
     }
-  }
+  }, [selectedIndex, filteredPhotos])
 
   // Keyboard navigation
   useEffect(() => {
@@ -208,7 +210,7 @@ fullImage: `https://drive.google.com/thumbnail?id=${file.id}&sz=w2560`,
       window.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = ''
     }
-  }, [selectedPhotoId, selectedIndex])
+  }, [selectedPhoto, closeLightbox, showPrevious, showNext])
 
   // Clear search and category filters
   const clearFilters = () => {
