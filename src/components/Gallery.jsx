@@ -9,57 +9,104 @@ import {
   ChevronRight,
 } from 'lucide-react'
 
-const photos = [
-  {
-    id: 1,
-    title: 'Wedding Stories',
-    category: 'Weddings',
-    description: 'Love, traditions and timeless emotions',
-    tags: ['bride', 'groom', 'ceremony', 'wedding'],
-    image: `${import.meta.env.BASE_URL}images/wedding-1.jpg`,
-    size: 'large',
-  },
-  {
-    id: 2,
-    title: 'Celebration',
-    category: 'Events',
-    description: 'The moments that bring us together',
-    tags: ['birthday', 'party', 'celebration', 'event'],
-    image: `${import.meta.env.BASE_URL}images/event-1.jpg`,
-    size: 'small',
-  },
-  {
-    id: 3,
-    title: 'Portrait Stories',
-    category: 'Portraits',
-    description: 'Personalities captured naturally',
-    tags: ['portrait', 'individual', 'outdoor', 'people'],
-    image: `${import.meta.env.BASE_URL}images/portrait-1.jpg`,
-    size: 'small',
-  },
-  {
-    id: 4,
-    title: 'Wedding Moments',
-    category: 'Weddings',
-    description: 'Every detail has a story',
-    tags: ['wedding', 'bride', 'groom', 'traditional'],
-    image: `${import.meta.env.BASE_URL}images/wedding-2.jpg`,
-    size: 'large',
-  },
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+
+const categories = [
+  'All',
+  'Wedding',
+  'Events',
+  'Portraits',
+  'Nature',
+  'Other',
 ]
 
-const categories = ['All', 'Weddings', 'Events', 'Portraits']
-
 function Gallery({ searchQuery = '', onSearchChange }) {
+  const [photos, setPhotos] = useState([])
   const [activeCategory, setActiveCategory] = useState('All')
   const [selectedPhotoId, setSelectedPhotoId] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [galleryError, setGalleryError] = useState('')
 
-  const filteredPhotos = photos.filter(photo => {
+  // Generate a high-resolution Google Drive thumbnail.
+  const getThumbnailUrl = (photo) => {
+    return `https://drive.google.com/thumbnail?id=${photo.id}&sz=w1600`
+  }
+
+  // Public image URL for the lightbox.
+  const getFullImageUrl = (photo) => {
+    return `https://drive.google.com/uc?export=view&id=${photo.id}`
+  }
+
+  // Load photographs from the public API.
+  useEffect(() => {
+    const controller = new AbortController()
+
+    const loadPhotos = async () => {
+      setLoading(true)
+      setGalleryError('')
+
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/photos/public`,
+          {
+            signal: controller.signal,
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || 'Unable to load photographs.'
+          )
+        }
+
+        const formattedPhotos = (data.photos || []).map(
+          (photo, index) => ({
+            ...photo,
+            title: photo.name.replace(/\.[^/.]+$/, ''),
+            description: `A moment captured in ${photo.category}.`,
+            image: getThumbnailUrl(photo),
+            fullImage: getFullImageUrl(photo),
+            size: index % 3 === 0 ? 'large' : 'small',
+            tags: [
+              photo.name,
+              photo.category,
+              photo.name.replace(/\.[^/.]+$/, ''),
+            ],
+          })
+        )
+
+        setPhotos(formattedPhotos)
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          console.error('Public gallery error:', error)
+          setGalleryError(
+            error.message || 'Unable to load photographs.'
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadPhotos()
+
+    return () => controller.abort()
+  }, [])
+
+  // Filter photographs by category and search query.
+  const filteredPhotos = photos.filter((photo) => {
     const matchesCategory =
-      activeCategory === 'All' || photo.category === activeCategory
+      activeCategory === 'All' ||
+      photo.category === activeCategory
 
     const searchableText = [
       photo.title,
+      photo.name,
       photo.category,
       photo.description,
       ...photo.tags,
@@ -75,7 +122,7 @@ function Gallery({ searchQuery = '', onSearchChange }) {
   })
 
   const selectedIndex = filteredPhotos.findIndex(
-    photo => photo.id === selectedPhotoId
+    (photo) => photo.id === selectedPhotoId
   )
 
   const selectedPhoto =
@@ -85,22 +132,29 @@ function Gallery({ searchQuery = '', onSearchChange }) {
 
   const showPrevious = () => {
     if (selectedIndex > 0) {
-      setSelectedPhotoId(filteredPhotos[selectedIndex - 1].id)
+      setSelectedPhotoId(
+        filteredPhotos[selectedIndex - 1].id
+      )
     }
   }
 
   const showNext = () => {
     if (selectedIndex < filteredPhotos.length - 1) {
-      setSelectedPhotoId(filteredPhotos[selectedIndex + 1].id)
+      setSelectedPhotoId(
+        filteredPhotos[selectedIndex + 1].id
+      )
     }
   }
 
+  // Keyboard controls for lightbox.
   useEffect(() => {
     if (!selectedPhoto) return
 
-    const handleKeyDown = event => {
+    const handleKeyDown = (event) => {
       if (event.key === 'Escape') closeLightbox()
+
       if (event.key === 'ArrowLeft') showPrevious()
+
       if (event.key === 'ArrowRight') showNext()
     }
 
@@ -114,7 +168,7 @@ function Gallery({ searchQuery = '', onSearchChange }) {
   }, [selectedPhotoId, selectedIndex])
 
   const clearFilters = () => {
-    onSearchChange('')
+    onSearchChange?.('')
     setActiveCategory('All')
   }
 
@@ -146,8 +200,9 @@ function Gallery({ searchQuery = '', onSearchChange }) {
           </span>
         </div>
 
+        {/* Category filters */}
         <div className="gallery-filters">
-          {categories.map(category => (
+          {categories.map((category) => (
             <button
               key={category}
               type="button"
@@ -163,6 +218,7 @@ function Gallery({ searchQuery = '', onSearchChange }) {
           ))}
         </div>
 
+        {/* Search results */}
         <div className="gallery-results-info">
           <span>
             {filteredPhotos.length} photograph
@@ -180,9 +236,30 @@ function Gallery({ searchQuery = '', onSearchChange }) {
           )}
         </div>
 
+        {/* Gallery content */}
         <div className="gallery-grid">
-          {filteredPhotos.length > 0 ? (
-            filteredPhotos.map(photo => (
+
+          {loading ? (
+            <div className="gallery-empty">
+              <ImageIcon size={30} />
+              <h3>Loading photographs...</h3>
+              <p>Fetching the latest collection from GSR Photography.</p>
+            </div>
+          ) : galleryError ? (
+            <div className="gallery-empty">
+              <ImageIcon size={30} />
+              <h3>Unable to load gallery</h3>
+              <p>{galleryError}</p>
+
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+              >
+                TRY AGAIN
+              </button>
+            </div>
+          ) : filteredPhotos.length > 0 ? (
+            filteredPhotos.map((photo, index) => (
               <article
                 className={`gallery-card ${photo.size}`}
                 key={photo.id}
@@ -203,8 +280,16 @@ function Gallery({ searchQuery = '', onSearchChange }) {
                       src={photo.image}
                       alt={photo.title}
                       loading="lazy"
-                      onError={event => {
-                        event.currentTarget.style.display = 'none'
+                      decoding="async"
+                      onError={(event) => {
+                        const image = event.currentTarget
+
+                        if (!image.dataset.fallbackTried) {
+                          image.dataset.fallbackTried = 'true'
+                          image.src = photo.fullImage
+                        } else {
+                          image.style.display = 'none'
+                        }
                       }}
                     />
 
@@ -222,7 +307,7 @@ function Gallery({ searchQuery = '', onSearchChange }) {
                   </div>
 
                   <span>
-                    {String(photo.id).padStart(2, '0')}
+                    {String(index + 1).padStart(2, '0')}
                   </span>
                 </div>
               </article>
@@ -242,6 +327,7 @@ function Gallery({ searchQuery = '', onSearchChange }) {
               </button>
             </div>
           )}
+
         </div>
 
         <div className="gallery-footer">
@@ -254,13 +340,14 @@ function Gallery({ searchQuery = '', onSearchChange }) {
         </div>
       </section>
 
+      {/* PHOTO LIGHTBOX */}
       {selectedPhoto && (
         <div
           className="lightbox"
           role="dialog"
           aria-modal="true"
           aria-label="Photograph preview"
-          onClick={event => {
+          onClick={(event) => {
             if (event.target === event.currentTarget) {
               closeLightbox()
             }
@@ -287,7 +374,7 @@ function Gallery({ searchQuery = '', onSearchChange }) {
 
           <div className="lightbox-content">
             <img
-              src={selectedPhoto.image}
+              src={selectedPhoto.fullImage}
               alt={selectedPhoto.title}
               className="lightbox-image"
             />

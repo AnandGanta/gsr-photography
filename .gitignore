@@ -31,3 +31,8 @@ dist-ssr
 server/node_modules/
 server/.env
 server/.env.*
+# GSR Photography backend secrets
+server/secrets/
+server/*.json
+server/node_modules/
+server/uploads/
