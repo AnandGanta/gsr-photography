@@ -51,7 +51,6 @@ function Contact() {
     >
       <div className="contact-container">
 
-        {/* Contact Heading */}
         <div className="contact-heading">
           <p className="section-eyebrow">
             03 / LET'S CREATE SOMETHING
@@ -69,7 +68,6 @@ function Contact() {
           </p>
         </div>
 
-        {/* Contact Content */}
         <div className="contact-content">
 
           {/* Contact Details */}
@@ -77,26 +75,26 @@ function Contact() {
             <p className="contact-label">GET IN TOUCH</p>
 
             <a
-              href="mailto:yourmail@example.com"
+              href="mailto:shalemganta18@gmail.com"
               className="contact-detail-link"
             >
               <Mail size={19} />
-              <span>yourmail@example.com</span>
+              <span>shalemganta18@gmail.com</span>
               <ArrowUpRight size={17} />
             </a>
 
             <a
-              href="tel:+910000000000"
+              href="tel:+917569240421"
               className="contact-detail-link"
             >
               <Phone size={19} />
-              <span>+91 XXXXX XXXXX</span>
+              <span>+91 75692 40421</span>
               <ArrowUpRight size={17} />
             </a>
 
             <div className="contact-detail-link location-link">
               <MapPin size={19} />
-              <span>Andhra Pradesh, India</span>
+              <span>Eluru District, Andhra Pradesh, India</span>
             </div>
 
             {/* Social Links */}
@@ -104,10 +102,10 @@ function Contact() {
               <p className="contact-label">FOLLOW THE JOURNEY</p>
 
               <a
-                href="https://www.instagram.com/"
+                href="https://www.instagram.com/_shalem.18x/"
                 target="_blank"
-                rel="noreferrer"
-                aria-label="Instagram"
+                rel="noopener noreferrer"
+                aria-label="Instagram - Shalem Raju"
               >
                 <span className="instagram-text">◎</span>
                 INSTAGRAM
@@ -147,7 +145,6 @@ function Contact() {
                 className="contact-form"
                 onSubmit={handleSubmit}
               >
-
                 <div className="form-row">
                   <label>
                     YOUR NAME
@@ -217,7 +214,6 @@ function Contact() {
                   SEND ENQUIRY
                   <Send size={17} />
                 </button>
-
               </form>
             )}
           </div>

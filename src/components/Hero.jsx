@@ -2,6 +2,13 @@
 import { ArrowUpRight, Camera } from 'lucide-react'
 
 function Hero() {
+  const scrollToSection = (sectionId) => {
+    document.getElementById(sectionId)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  }
+
   return (
     <section
       className="hero hero-fullscreen"
@@ -49,12 +56,26 @@ function Hero() {
         </div>
 
         <div className="hero-buttons hero-animate delay-5">
-          <a href="#work" className="primary-btn">
+          <a
+            href="#work"
+            className="primary-btn"
+            onClick={event => {
+              event.preventDefault()
+              scrollToSection('work')
+            }}
+          >
             EXPLORE MY WORK
             <ArrowUpRight size={17} />
           </a>
 
-          <a href="#contact" className="secondary-btn">
+          <a
+            href="#contact"
+            className="secondary-btn"
+            onClick={event => {
+              event.preventDefault()
+              scrollToSection('contact')
+            }}
+          >
             LET'S CONNECT
           </a>
         </div>

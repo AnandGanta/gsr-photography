@@ -23,7 +23,7 @@ const searchSuggestions = [
   'People',
 ]
 
-function Navbar({ searchQuery, onSearchChange }) {
+function Navbar({ searchQuery = '', onSearchChange = () => {} }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [navTheme, setNavTheme] = useState('light')
@@ -69,32 +69,42 @@ function Navbar({ searchQuery, onSearchChange }) {
 
   const scrollToSection = (sectionId) => {
     closeMenu()
+    setSearchOpen(false)
 
     const scroll = () => {
       const section = document.getElementById(sectionId)
 
-      section?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      })
+      if (section) {
+        section.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        })
+      }
     }
 
     if (location.pathname !== '/') {
       navigate('/')
-      window.setTimeout(scroll, 150)
+
+      setTimeout(scroll, 200)
     } else {
       scroll()
     }
   }
 
-  const submitSearch = (event) => {
+  const handleSectionClick = (event, sectionId) => {
     event.preventDefault()
-    scrollToSection('work')
+    scrollToSection(sectionId)
+  }
+
+  const handleSearch = (event) => {
+    event.preventDefault()
+    closeMenu()
   }
 
   const selectSuggestion = (suggestion) => {
     onSearchChange(suggestion)
-    scrollToSection('work')
+    setSearchOpen(false)
+    closeMenu()
   }
 
   const toggleSearch = () => {
@@ -114,35 +124,40 @@ function Navbar({ searchQuery, onSearchChange }) {
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
 
-        <button
-          type="button"
+        <Link
+          to="/"
           className="brand"
-          onClick={() => scrollToSection('home')}
+          onClick={() => {
+            closeMenu()
+            if (location.pathname === '/') {
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
+          }}
         >
           <span>GSR.</span>
           <small>PHOTOGRAPHY</small>
-        </button>
+        </Link>
 
         <div className="desktop-nav">
-          <button type="button" onClick={() => scrollToSection('work')}>
+          <a href="#work" onClick={event => handleSectionClick(event, 'work')}>
             WORK
-          </button>
+          </a>
 
-          <button type="button" onClick={() => scrollToSection('about')}>
+          <a href="#about" onClick={event => handleSectionClick(event, 'about')}>
             ABOUT
-          </button>
+          </a>
 
-          <button type="button" onClick={() => scrollToSection('contact')}>
+          <a href="#contact" onClick={event => handleSectionClick(event, 'contact')}>
             CONTACT
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href="#contact"
             className="collab-link"
-            onClick={() => scrollToSection('contact')}
+            onClick={event => handleSectionClick(event, 'contact')}
           >
             COLLABORATE <ArrowUpRight size={13} />
-          </button>
+          </a>
 
           <Link to="/admin" className="admin-nav-link">
             ADMIN LOGIN
@@ -153,7 +168,7 @@ function Navbar({ searchQuery, onSearchChange }) {
           {searchOpen && (
             <form
               className="nav-search-form"
-              onSubmit={submitSearch}
+              onSubmit={handleSearch}
             >
               <input
                 type="text"
@@ -199,25 +214,28 @@ function Navbar({ searchQuery, onSearchChange }) {
 
       {menuOpen && (
         <div className="mobile-menu">
-          <button type="button" onClick={() => scrollToSection('home')}>
+          <a href="#home" onClick={event => handleSectionClick(event, 'home')}>
             HOME
-          </button>
+          </a>
 
-          <button type="button" onClick={() => scrollToSection('work')}>
+          <a href="#work" onClick={event => handleSectionClick(event, 'work')}>
             PORTFOLIO
-          </button>
+          </a>
 
-          <button type="button" onClick={() => scrollToSection('about')}>
+          <a href="#about" onClick={event => handleSectionClick(event, 'about')}>
             ABOUT
-          </button>
+          </a>
 
-          <button type="button" onClick={() => scrollToSection('contact')}>
+          <a href="#contact" onClick={event => handleSectionClick(event, 'contact')}>
             CONTACT
-          </button>
+          </a>
 
-          <button type="button" onClick={() => scrollToSection('contact')}>
+          <a
+            href="#contact"
+            onClick={event => handleSectionClick(event, 'contact')}
+          >
             COLLABORATE
-          </button>
+          </a>
 
           <div className="mobile-menu-divider" />
 

@@ -23,10 +23,12 @@ function Portfolio() {
 
       <main>
         <Hero />
+
         <Gallery
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
+
         <About />
         <Contact />
       </main>
@@ -47,7 +49,6 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Portfolio />} />
-
       <Route path="/admin" element={<AdminLogin />} />
 
       <Route
